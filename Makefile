@@ -1,22 +1,22 @@
-.PHONY: install ingest api eval test lint seed
+.PHONY: install init-qdrant seed ingest api eval test lint
 
 install:
 	uv sync --all-extras
 
-seed:
-	uv run python scripts/seed_mock_events.py
-
 init-qdrant:
-	uv run python scripts/init_qdrant_collection.py
+	uv run python -m scripts.init_qdrant_collection
+
+seed:
+	uv run python -m scripts.seed_mock_events
 
 ingest:
-	uv run python ingestion/consumer.py
+	uv run python -m ingestion.consumer
 
 api:
 	uv run uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 
 eval:
-	uv run python eval/run_eval.py
+	uv run python -m eval.run_eval
 
 test:
 	uv run pytest tests/ -v

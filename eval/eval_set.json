@@ -1,0 +1,30 @@
+[
+  {
+    "input": "Which zone had the lowest aggregate fusion confidence in the last 2 hours?",
+    "expected_contains": ["confidence", "ZONE"]
+  },
+  {
+    "input": "Were all 5 sensor modalities active in ZONE-A recently?",
+    "expected_contains": ["ZONE-A", "SAR", "INFRARED", "ACOUSTIC"]
+  },
+  {
+    "input": "Which zones had missing sensor modalities in the last hour?",
+    "expected_contains": ["missing", "ZONE"]
+  },
+  {
+    "input": "What is the mean confidence of the acoustic sensor in ZONE-C?",
+    "expected_contains": ["ACOUSTIC", "ZONE-C", "confidence"]
+  },
+  {
+    "input": "Which sensor modality had the lowest mean confidence across all zones?",
+    "expected_contains": ["confidence", "modality"]
+  },
+  {
+    "input": "How many sensor events contributed to the last fusion window in ZONE-B?",
+    "expected_contains": ["ZONE-B", "event"]
+  },
+  {
+    "input": "Compare aggregate confidence between ZONE-A and ZONE-D in the last hour",
+    "expected_contains": ["ZONE-A", "ZONE-D", "confidence"]
+  }
+]
