@@ -8,40 +8,57 @@ Companion to [Heterogeneous-Sensor-Pipeline](https://github.com/samilAyoub/Heter
 
 ## Architecture
 
-```
-Heterogeneous-Sensor-Pipeline
-  SAR / INFRARED / ACOUSTIC / EO / HSI producers
-        │ raw sensor topics
-        ▼
-      Kafka
-        │ all raw topics
-        ▼
-  Flink SensorFusionJob (15s tumbling windows)
-        │ fused-events
-        ▼
-      Kafka ──────────────────────────────────────────────────────┐
-                                                                   │ reads fused-events
-sensor-rag / Ingestion                                             │
-  Kafka Consumer (group: rag-ingestion) ◄────────────────────────┘
-        │
-        ▼
-  SensorEmbedder
-  - converts each FusedSensorEvent to prose text
-  - calls Gemini gemini-embedding-001 → 3072-dim vector
-  - upserts point + metadata payload to Qdrant
-        │
-        ▼
-  Qdrant (collection: sensor_fused_events, cosine, 3072-dim)
-        ▲
-        │ similarity_search(k=6)
-sensor-rag / CRAG Agent (LangGraph)
-  parse_intent → retrieve → grade_docs → rewrite? → generate
-        │
-        ▼
-  FastAPI  POST /api/v1/query
-        ▲
-        │
-      User
+```mermaid
+flowchart TD
+    subgraph Pipeline["Heterogeneous-Sensor-Pipeline"]
+        SAR[SAR Producer]
+        IR[INFRARED Producer]
+        AC[ACOUSTIC Producer]
+        EO[EO Producer]
+        HSI[HSI Producer]
+        Kafka[("Kafka\nsar/infrared/acoustic/eo/hsi-events")]
+        Flink["Flink SensorFusionJob\n15s tumbling windows"]
+
+        SAR & IR & AC & EO & HSI -->|raw sensor events| Kafka
+        Kafka -->|raw topics| Flink
+        Flink -->|fused-events| Kafka
+    end
+
+    subgraph Ingestion["sensor-rag / Ingestion"]
+        Consumer["Kafka Consumer\ngroup: rag-ingestion"]
+        Embedder["SensorEmbedder\nbatch=10, flush=15s"]
+        Qdrant[("Qdrant\nsensor_fused_events\n3072-dim cosine")]
+
+        Consumer -->|FusedSensorEvent| Embedder
+        Embedder -->|upsert vector + payload| Qdrant
+    end
+
+    subgraph Agent["sensor-rag / CRAG Agent"]
+        PI[parse_intent]
+        RET[retrieve]
+        GR[grade_docs]
+        RW["rewrite_query\nmax 2x"]
+        GEN[generate]
+
+        PI -->|rephrased query| RET
+        RET -->|6 documents| GR
+        GR -->|relevant| GEN
+        GR -->|insufficient| RW
+        RW -->|better query| RET
+    end
+
+    Gemini["Gemini API\ngemini-embedding-001 · gemini-2.5-flash-lite"]
+    API["FastAPI\nPOST /api/v1/query"]
+    User((User))
+
+    Kafka -->|reads fused-events| Consumer
+    Embedder --->|embed_documents| Gemini
+    RET --->|similarity_search k=6| Qdrant
+    PI & GR & RW & GEN --->|LLM calls| Gemini
+    User -->|query| API
+    API -->|invoke agent| PI
+    GEN -->|answer| API
+    API -->|response| User
 ```
 
 Full architecture diagrams (system overview + CRAG detail) in `docs/sensor-rag-architecture.excalidraw`.
